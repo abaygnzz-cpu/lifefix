@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LifeFix — AI Pocket Problem Solver</title>
+  <!-- Tailwind via CDN (just for competition / rapid prototyping) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:wght@600&display=swap" rel="stylesheet">
+  <!-- Remixicon for icons -->
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.2.0/fonts/remixicon.css" rel="stylesheet">
+  <style>
+    :root{
+      --primary:#0F766E; /* teal dark */
+      --accent:#06B6D4;  /* teal light */
+      --bg:#F8FAFC;
+      --card:#FFFFFF;
+      --text:#0F172A;
+      --muted:#64748B;
+    }
+    body{font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    h1,h2{font-family:Poppins, Inter, sans-serif}
+
+    /* Simple typing reveal for non-streamed content */
+    .typing-reveal{overflow:hidden;white-space:nowrap}
+
+    /* reduced motion */
+    @media (prefers-reduced-motion: reduce){
+      *{animation-duration:0.001ms !important; transition-duration:0.001ms !important}
+    }
+
+    /* small custom scrollbar for better demo feel */
+    ::-webkit-scrollbar{width:10px;height:10px}
+    ::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--primary),var(--accent));border-radius:10px}
+  </style>
+</head>
+<body class="min-h-screen bg-[var(--bg)] text-[var(--text)] leading-relaxed">
+  <header class="sticky top-0 bg-[var(--bg)] backdrop-blur z-20 border-b border-transparent">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-[var(--primary)] flex items-center justify-center text-white font-bold">LF</div>
+        <div class="text-lg font-semibold">LifeFix</div>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="logbookBtn" class="text-sm px-3 py-1 rounded-md border hover:bg-white/20">Logbook</button>
+        <button id="infoBtn" class="text-sm px-3 py-1 rounded-md bg-white/90 shadow">About</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 py-8">
+    <!-- Hero / Input card -->
+    <section class="bg-[var(--card)] rounded-2xl shadow-md p-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="md:col-span-2">
+          <h1 class="text-2xl text-[var(--text)] font-semibold">Masalah hari ini?</h1>
+          <p class="text-sm text-[var(--muted)] mt-1">Tulis masalah kecilmu, dapatkan solusi praktis & 3 langkah langsung yang bisa dilakukan sekarang.</p>
+
+          <label class="block mt-4 text-sm font-medium" for="problemInput">Ceritakan masalahmu</label>
+          <textarea id="problemInput" rows="3" class="mt-2 w-full rounded-lg border px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" placeholder="Contoh: Aku malas mulai ngerjain tugas kuliah..." aria-describedby="hint"></textarea>
+          <p id="hint" class="text-xs text-[var(--muted)] mt-1">Masukkan satu masalah spesifik. Contoh: "Saya susah bangun pagi".</p>
+
+          <div class="flex flex-col sm:flex-row sm:items-center sm:gap-3 mt-4">
+            <select id="moodSelect" class="rounded-md border px-3 py-2 text-sm">
+              <option value="neutral">Mood: Biasa</option>
+              <option value="happy">😄 Senang</option>
+              <option value="sad">😟 Sedih</option>
+              <option value="stressed">😫 Stres</option>
+            </select>
+
+            <div class="flex items-center gap-2 mt-3 sm:mt-0 ml-auto">
+              <button id="sampleBtn" class="text-sm px-3 py-2 rounded-md border">Contoh</button>
+              <button id="solveBtn" class="text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white disabled:opacity-60">Dapatkan Solusi</button>
+            </div>
+          </div>
+
+          <p class="text-xs text-[var(--muted)] mt-3">Tip: Gunakan bahasa santai. Sistem akan menyesuaikan solusi agar mudah dilakukan.</p>
+        </div>
+
+        <!-- Right column: quick tips + saved results -->
+        <aside class="bg-[var(--bg)] p-4 rounded-lg border border-gray-100">
+          <div class="text-sm text-[var(--muted)]">Quick Tips</div>
+          <ul class="list-disc list-inside mt-3 text-sm text-[var(--text)]">
+            <li>Buat masalah singkat dan spesifik.</li>
+            <li>Pilih mood agar solusi lebih empatik.</li>
+            <li>Klik "Simpan ke Logbook" untuk bukti proses belajar.</li>
+          </ul>
+
+          <div class="mt-4 border-t pt-4">
+            <div class="flex items-center justify-between">
+              <div class="text-sm font-medium">Saved Results</div>
+              <button id="clearSaved" class="text-xs text-[var(--muted)]">Clear</button>
+            </div>
+            <div id="savedList" class="mt-2 text-xs text-[var(--muted)]">Belum ada hasil tersimpan.</div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Output area -->
+    <section id="outputArea" class="mt-6 hidden">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div id="quickFixCard" class="card bg-white rounded-lg p-4 shadow-sm hidden">
+          <div class="flex items-start gap-3">
+            <div class="text-white bg-green-500 rounded-full w-9 h-9 flex items-center justify-center"><i class="ri-checkbox-circle-line"></i></div>
+            <div>
+              <div class="text-sm text-[var(--muted)]">Quick Fix</div>
+              <div id="quickFixText" class="mt-2 text-sm text-[var(--text)]"></div>
+              <div class="mt-3 flex gap-2">
+                <button class="copyBtn text-xs px-3 py-1 border rounded">Copy</button>
+                <button class="saveBtn text-xs px-3 py-1 bg-[var(--primary)] text-white rounded">Simpan ke Logbook</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="actionsCard" class="card bg-white rounded-lg p-4 shadow-sm hidden">
+          <div class="flex items-start gap-3">
+            <div class="text-white bg-[var(--accent)] rounded-full w-9 h-9 flex items-center justify-center"><i class="ri-list-check"></i></div>
+            <div class="flex-1">
+              <div class="text-sm text-[var(--muted)]">3 Action Steps</div>
+              <ol id="actionList" class="mt-2 list-decimal ml-4 space-y-2 text-sm text-[var(--text)]"></ol>
+              <div class="mt-3 flex gap-2">
+                <button id="setReminder" class="text-xs px-3 py-1 border rounded">Set Reminder</button>
+                <button class="copyBtn text-xs px-3 py-1 border rounded">Copy</button>
+                <button class="saveBtn text-xs px-3 py-1 bg-[var(--primary)] text-white rounded">Simpan ke Logbook</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="insightCard" class="card bg-white rounded-lg p-4 shadow-sm hidden">
+          <div class="flex items-start gap-3">
+            <div class="text-white bg-indigo-500 rounded-full w-9 h-9 flex items-center justify-center"><i class="ri-lightbulb-line"></i></div>
+            <div>
+              <div class="text-sm text-[var(--muted)]">Root Cause Insight</div>
+              <div id="insightText" class="mt-2 text-sm text-[var(--text)]"></div>
+              <div class="mt-3 flex gap-2">
+                <button class="copyBtn text-xs px-3 py-1 border rounded">Copy</button>
+                <button class="saveBtn text-xs px-3 py-1 bg-[var(--primary)] text-white rounded">Simpan ke Logbook</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- small utilities row -->
+      <div class="flex items-center gap-3 mt-4">
+        <button id="downloadTxt" class="text-sm px-3 py-2 border rounded">Download TXT</button>
+        <button id="downloadLog" class="text-sm px-3 py-2 bg-white border rounded">Download Logbook</button>
+        <div class="ml-auto text-sm text-[var(--muted)]">Sumber: Demo AI / Mock mode jika tidak ada API.</div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-4xl mx-auto px-4 py-6 text-center text-sm text-[var(--muted)]">
+    LifeFix — AI Pocket Problem Solver • Versi 1.0 • Dibuat untuk lomba Arek AI (Jawa Timur)
+  </footer>
+
+  <!-- Modal: About / Logbook -->
+  <div id="modal" class="fixed inset-0 hidden items-center justify-center bg-black/40 z-50">
+    <div class="bg-white rounded-lg max-w-2xl w-full p-6">
+      <h2 class="text-lg font-semibold">Tentang LifeFix</h2>
+      <p class="text-sm text-[var(--muted)] mt-2">LifeFix membantu menyelesaikan masalah sehari-hari dengan solusi praktis. Kode ini menggunakan AI API jika tersedia, atau mock generator untuk demo offline.</p>
+      <div class="mt-4 text-sm">
+        <strong>Logbook contoh (ringkasan):</strong>
+        <ol class="list-decimal ml-6 mt-2 text-xs text-[var(--muted)]">
+          <li>Hari 1: Brainstorm & desain UI</li>
+          <li>Hari 2: Belajar fetch API & tailwind</li>
+          <li>Hari 3: Implementasi dan testing</li>
+          <li>Hari 4: Polishing, accessibility, logbook</li>
+        </ol>
+      </div>
+      <div class="mt-4 flex justify-end gap-2">
+        <button id="closeModal" class="px-3 py-2 rounded border">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // === Simple LifeFix single-file behaviour ===
+    // NOTE: For competition, replace mockAI() with real API call in sendToAI() and secure the key.
+
+    const problemInput = document.getElementById('problemInput');
+    const solveBtn = document.getElementById('solveBtn');
+    const sampleBtn = document.getElementById('sampleBtn');
+    const moodSelect = document.getElementById('moodSelect');
+    const outputArea = document.getElementById('outputArea');
+    const quickFixCard = document.getElementById('quickFixCard');
+    const actionsCard = document.getElementById('actionsCard');
+    const insightCard = document.getElementById('insightCard');
+    const quickFixText = document.getElementById('quickFixText');
+    const actionList = document.getElementById('actionList');
+    const insightText = document.getElementById('insightText');
+    const savedList = document.getElementById('savedList');
+    const clearSaved = document.getElementById('clearSaved');
+    const logbookBtn = document.getElementById('logbookBtn');
+    const modal = document.getElementById('modal');
+    const infoBtn = document.getElementById('infoBtn');
+    const closeModal = document.getElementById('closeModal');
+    const downloadTxt = document.getElementById('downloadTxt');
+    const downloadLog = document.getElementById('downloadLog');
+
+    // Utilities
+    function setDisabled(el, v){el.disabled = v; if(v) el.classList.add('opacity-50') ; else el.classList.remove('opacity-50')}
+
+    // Demo sample
+    sampleBtn.addEventListener('click', ()=>{
+      problemInput.value = 'Aku malas mulai ngerjain tugas dan bingung dari mana mulai.';
+      problemInput.focus();
+      setDisabled(solveBtn, false);
+    });
+
+    // Enable / disable solve button
+    problemInput.addEventListener('input', ()=>{
+      setDisabled(solveBtn, problemInput.value.trim().length === 0);
+    });
+
+    // Modal
+    logbookBtn.addEventListener('click', ()=>{showModal()});
+    infoBtn.addEventListener('click', ()=>{showModal()});
+    closeModal.addEventListener('click', ()=>{hideModal()});
+    function showModal(){modal.classList.remove('hidden'); modal.classList.add('flex')}
+    function hideModal(){modal.classList.add('hidden'); modal.classList.remove('flex')}
+
+    // LocalStorage keys
+    const LS_RESULTS = 'lifefix_results_v1';
+
+    // Load saved results list
+    function loadSaved(){
+      const raw = localStorage.getItem(LS_RESULTS);
+      if(!raw) { savedList.innerText = 'Belum ada hasil tersimpan.'; return [] }
+      try{
+        const arr = JSON.parse(raw);
+        if(!arr.length) { savedList.innerText = 'Belum ada hasil tersimpan.'; return arr }
+        savedList.innerHTML = arr.slice(-5).reverse().map(item=>{
+          return `<div class=\"py-1\"><strong class=\"text-xs\">${escapeHtml(item.problem)}</strong><div class=\"text-[var(--muted)] text-xs\">${new Date(item.when).toLocaleString()}</div></div>`
+        }).join('');
+        return arr;
+      }catch(e){console.warn('parse err',e); savedList.innerText='Belum ada hasil tersimpan.'; return []}
+    }
+
+    let saved = loadSaved();
+
+    clearSaved.addEventListener('click', ()=>{
+      if(confirm('Hapus semua hasil tersimpan?')){
+        localStorage.removeItem(LS_RESULTS);
+        saved = [];
+        loadSaved();
+      }
+    });
+
+    // Mock AI generator (for offline demo)
+    function mockAI(problem, mood){
+      // Very simple heuristics to create 3 action steps and a root cause insight
+      const steps = [];
+      const lower = problem.toLowerCase();
+      if(lower.includes('malas') || lower.includes('tunda') || lower.includes('nunda')){
+        steps.push('Bersihkan ruang kerja selama 2 menit (turunkan hambatan).');
+        steps.push('Buat target 5 menit pertama (micro-task).');
+        steps.push('Berikan reward kecil setelah menyelesaikan 15 menit.');
+      } else if(lower.includes('bangun') || lower.includes('tidur')){
+        steps.push('Taruh alarm jauh dari tempat tidur.');
+        steps.push('Siapkan pakaian dan botol air semalam sebelumnya.');
+        steps.push('Tidur 30 menit lebih awal dari biasanya selama 3 hari.');
+      } else if(lower.includes('hp') || lower.includes('gadget') || lower.includes('instagram')){
+        steps.push('Jadwalkan blok waktu tanpa gadget 25 menit (Pomodoro).');
+        steps.push('Matikan notifikasi aplikasi yang mengganggu.');
+        steps.push('Gunakan mode fokus / airplane selama kerja intens.');
+      } else {
+        steps.push('Pecah tugas jadi langkah super kecil (2–5 menit).');
+        steps.push('Mulai dengan tindakan paling mudah dalam 2 menit.');
+        steps.push('Beritahu teman kalau kamu akan fokus selama 30 menit agar ada akuntabilitas.');
+      }
+
+      const quick = steps[0] || 'Coba mulai dari langkah kecil.';
+      const insight = (lower.includes('malas')? 'Kemungkinan: overwhelm atau tidak jelas tujuan.' : lower.includes('bangun')? 'Kemungkinan: ritme tidur terganggu.' : 'Kemungkinan: kebiasaan atau distraksi lingkungan.');
+      return {quick, steps, insight};
+    }
+
+    // Escape HTML for safety when injecting saved items
+    function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;" })[c]) }
+
+    // Simulate typing reveal
+    async function revealText(el, text){
+      el.innerText = '';
+      for(let i=0;i<text.length;i++){
+        el.innerText += text[i];
+        await new Promise(r=>setTimeout(r, 8));
+      }
+    }
+
+    // Clipboard helper
+    async function copyToClipboard(text){
+      try{ await navigator.clipboard.writeText(text); toast('Copied to clipboard'); }
+      catch(e){ prompt('Copy this text (Ctrl+C):', text); }
+    }
+
+    function toast(msg){
+      const t = document.createElement('div');
+      t.className='fixed right-4 bottom-6 bg-black/80 text-white px-3 py-2 rounded shadow';
+      t.innerText = msg;
+      document.body.appendChild(t);
+      setTimeout(()=>t.remove(),2200);
+    }
+
+    // Save single result to localStorage
+    function saveResult(result){
+      saved.push(result);
+      localStorage.setItem(LS_RESULTS, JSON.stringify(saved));
+      loadSaved();
+      toast('Tersimpan ke Logbook');
+    }
+
+    // Build downloadable TXT
+    function downloadText(filename, text){
+      const blob = new Blob([text], {type:'text/plain'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    }
+
+    // Download logbook JSON
+    downloadLog.addEventListener('click', ()=>{
+      const raw = localStorage.getItem(LS_RESULTS) || '[]';
+      downloadText('lifefix-logbook.json', raw);
+    });
+
+    downloadTxt.addEventListener('click', ()=>{
+      const p = problemInput.value.trim();
+      if(!p){ toast('Tidak ada hasil untuk diunduh'); return }
+      const quick = quickFixText.innerText;
+      const actions = Array.from(actionList.children).map(li=>li.innerText).join('\n');
+      const insight = insightText.innerText;
+      const txt = `Masalah: ${p}\n\nQuick Fix:\n${quick}\n\nAction Steps:\n${actions}\n\nRoot Cause:\n${insight}`;
+      downloadText('lifefix-result.txt', txt);
+    });
+
+    // Global copy/save button handler (event delegation)
+    document.body.addEventListener('click', (e)=>{
+      if(e.target.classList.contains('copyBtn')){
+        // copy nearest card text
+        const card = e.target.closest('.card');
+        if(!card) return;
+        const text = card.innerText.replace(/\n\s+/g,'\n').trim();
+        copyToClipboard(text);
+      }
+      if(e.target.classList.contains('saveBtn')){
+        const card = e.target.closest('.card');
+        if(!card) return;
+        const result = {
+          problem: problemInput.value.trim(),
+          quick: quickFixText.innerText,
+          actions: Array.from(actionList.children).map(li=>li.innerText),
+          insight: insightText.innerText,
+          when: Date.now()
+        };
+        saveResult(result);
+      }
+    });
+
+    // Reminder (simple local notification using alert or Notification API)
+    setReminder.addEventListener('click', ()=>{
+      const first = actionList.children[0] ? actionList.children[0].innerText : null;
+      if(!first) return toast('Tidak ada action untuk diset');
+      if('Notification' in window){
+        if(Notification.permission==='granted'){
+          new Notification('LifeFix Reminder', {body:first});
+        }else if(Notification.permission!=='denied'){
+          Notification.requestPermission().then(p=>{ if(p==='granted') new Notification('LifeFix Reminder', {body:first}) });
+        }else{ alert('Reminder: '+first) }
+      }else{ alert('Reminder: '+first) }
+    });
+
+    // Main: send to AI (mock by default). Replace sendToAI with real API call if you have key.
+    async function sendToAI(problem, mood){
+      // If you want real API, replace the following with fetch() to your backend or directly to the AI endpoint.
+      // Keep keys on server! For competition dev, you can create a simple Node/Express proxy to secure the key.
+
+      // Simulate network delay
+      await new Promise(r=>setTimeout(r, 500));
+      return mockAI(problem, mood);
+    }
+
+    solveBtn.addEventListener('click', async ()=>{
+      const problem = problemInput.value.trim();
+      if(!problem) return;
+      setDisabled(solveBtn, true);
+
+      // show output area and skeleton
+      outputArea.classList.remove('hidden');
+      quickFixCard.classList.add('hidden'); actionsCard.classList.add('hidden'); insightCard.classList.add('hidden');
+
+      // loader skeleton: reveal small typing indicator in quickFixText
+      quickFixText.innerText = 'AI sedang merancang solusi...';
+      actionList.innerHTML = '';
+      insightText.innerText = '';
+
+      try{
+        const mood = moodSelect.value;
+        const res = await sendToAI(problem, mood);
+
+        // show cards with animation
+        quickFixCard.classList.remove('hidden');
+        actionsCard.classList.remove('hidden');
+        insightCard.classList.remove('hidden');
+
+        await revealText(quickFixText, res.quick);
+        actionList.innerHTML = '';
+        res.steps.forEach((s, i)=>{
+          const li = document.createElement('li'); li.innerText = s; actionList.appendChild(li);
+        });
+        await revealText(insightText, res.insight);
+
+        // store last displayed for download
+        window.lastResult = {problem, quick:res.quick, actions:res.steps, insight:res.insight, when:Date.now()};
+
+      }catch(err){
+        console.error(err);
+        toast('Gagal menghubungi AI. Gunakan mode demo.');
+      }
+
+      setDisabled(solveBtn, false);
+    });
+
+    // On page load, update saved list
+    document.addEventListener('DOMContentLoaded', ()=>{ loadSaved(); setDisabled(solveBtn, true); });
+
+  </script>
+</body>
+</html>
